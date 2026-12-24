@@ -6,15 +6,26 @@ import {
   QRCodeReader,
 } from "@zxing/library";
 import qr from "../qr.ts";
-import { assertEquals, assertThrows } from "@std/assert";
+import { readFile } from "node:fs/promises";
+import { deepStrictEqual, throws } from "node:assert/strict";
+import { test } from "node:test";
+
+const assertEquals = (actual: unknown, expected: unknown, message?: string) =>
+  deepStrictEqual(actual, expected, message);
+
+function assertThrows(fn: () => unknown, ErrorClass?: ErrorConstructor, message?: string) {
+  throws(fn, ErrorClass && message ? { name: ErrorClass.name, message: new RegExp(message) } : undefined);
+}
 
 // Custom LuminanceSource that converts a boolean[][] into grayscale pixel data
 class BooleanLuminanceSource extends LuminanceSource {
   private luminances: Uint8ClampedArray;
+  private booleanMatrix: boolean[][];
 
-  constructor(private booleanMatrix: boolean[][]) {
+  constructor(booleanMatrix: boolean[][]) {
     // Set width to the number of columns (assumed constant) and height to number of rows
     super(booleanMatrix[0].length, booleanMatrix.length);
+    this.booleanMatrix = booleanMatrix;
     // Convert boolean matrix into a flat array of luminance values
     this.luminances = new Uint8ClampedArray(this.getWidth() * this.getHeight());
     for (let y = 0; y < this.getHeight(); y++) {
@@ -62,7 +73,7 @@ class BooleanLuminanceSource extends LuminanceSource {
   }
 }
 
-Deno.test("Encode an empty string", () => {
+test("Encode an empty string", () => {
   const qrCodeBinary = qr.generate("");
 
   assertEquals(qrCodeBinary.length, 21);
@@ -77,16 +88,16 @@ Deno.test("Encode an empty string", () => {
   assertEquals(result.getText(), "");
 });
 
-Deno.test("Encode a too long string fails", () => {
+test("Encode a too long string fails", () => {
   const randomString = "a".repeat(2954);
   assertThrows(() => qr.generate(randomString));
 });
 
-Deno.test("Using invalid ECC levels fails", () => {
+test("Using invalid ECC levels fails", () => {
   assertThrows(() => qr.generate("test", "X" as "L"), Error, "Invalid ECC level");
 });
 
-Deno.test("Encoding unicode characters at byte limit", () => {
+test("Encoding unicode characters at byte limit", () => {
   const unicodeString = "😀".repeat(738);
 
   const result = qr.generate(unicodeString);
@@ -95,13 +106,13 @@ Deno.test("Encoding unicode characters at byte limit", () => {
   assertEquals(result[0].length, 177);
 });
 
-Deno.test("Encoding a too long unicode string fails", () => {
+test("Encoding a too long unicode string fails", () => {
   const unicodeString = "😀".repeat(739);
 
   assertThrows(() => qr.generate(unicodeString), Error, "Input data is too large");
 });
 
-Deno.test("Decode 'Hello, world!'", () => {
+test("Decode 'Hello, world!'", () => {
   const qrCodeBinary: number[][] = qr.generate("Hello, world!");
 
   // Convert binary number array (0, 1) to boolean array.
@@ -122,7 +133,7 @@ Deno.test("Decode 'Hello, world!'", () => {
   assertEquals(result.getText(), "Hello, world!");
 });
 
-Deno.test("Decode 1000 random strings", () => {
+test("Decode 1000 random strings", () => {
   for (let i = 0; i < 1000; i++) {
     // Generate a random string
     const randomString =
@@ -154,8 +165,8 @@ Deno.test("Decode 1000 random strings", () => {
   }
 });
 
-Deno.test("Decode 100 simple URLs", async () => {
-  const urls = await Deno.readTextFile("./simple-urls.txt");
+test("Decode 100 simple URLs", async () => {
+  const urls = await readFile(new URL("./simple-urls.txt", import.meta.url), "utf8");
   const urlList = urls
     .split("\n")
     .map((url) => url.trim())
@@ -188,7 +199,7 @@ Deno.test("Decode 100 simple URLs", async () => {
   }
 });
 
-Deno.test("Decode complex URLs", () => {
+test("Decode complex URLs", () => {
   const complexUrls = [
     "https://example.com/path/to/resource?query=123&filter=test#section",
     "https://subdomain.example.org:8080/path/to/resource?param=value&other=123",
@@ -230,7 +241,7 @@ Deno.test("Decode complex URLs", () => {
   }
 });
 
-Deno.test("Encode and decode unicode characters", () => {
+test("Encode and decode unicode characters", () => {
   const unicodeStrings = [
     "こんにちは", // Japanese for "Hello"
     "ありがとうございます", // Japanese for "Thank you"
@@ -277,7 +288,7 @@ Deno.test("Encode and decode unicode characters", () => {
 });
 
 // Decode URLs with Unicode characters
-Deno.test("Decode URLs with Unicode characters", () => {
+test("Decode URLs with Unicode characters", () => {
   const unicodeUrls = [
     "https://example.com/こんにちは",
     "https://example.com/ありがとうございます",

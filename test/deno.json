@@ -1,6 +1,0 @@
-{
-  "imports": {
-    "@zxing/library": "npm:@zxing/library@0.21.3",
-    "@std/assert": "jsr:@std/assert@^1.0.19"
-  }
-}

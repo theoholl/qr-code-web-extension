@@ -18,7 +18,7 @@ Important files and directories in the project:
 - `styles/fonts.css`: Loads the `Inter` font from the `fonts/` directory.
 - `styles/styles.css`: Imports TailwindCSS, the TailwindCSS forms plugin, and the `Inter` font.
 
-To work on this extension, you need a recent version of Node.js and npm. If you want to run the tests, you will also need Deno. A development container is provided to simplify the development process.
+To work on this extension, you need Node.js 24 or newer and npm. A development container is provided to simplify the development process.
 
 To build the extension, run the following command in the root directory of the project. This will transpile the TypeScript code to JavaScript and generate the CSS files as well as as a ZIP file for the extension:
 
@@ -30,9 +30,8 @@ For more information on debugging the extension in your browser, visit: [https:/
 
 ## Testing
 
-To run the tests, you need to have Deno installed.
+To run the tests, use Node's built-in test runner:
 
 ```bash
-cd test/
-deno test --allow-read
+npm test
 ```

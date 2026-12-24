@@ -1,4 +1,15 @@
 import QRCode from "./qr.js";
+const svgObjectUrls = new Set();
+const qrCodeInputDebounceMs = 100;
+const moduleSize = 10; // Size of each QR code module (block).
+const quietZoneModules = 3; // Margin around the QR code, in modules; shared by PNG and SVG.
+let qrCodeUpdateTimeout;
+window.addEventListener("pagehide", () => {
+    for (const objectUrl of svgObjectUrls) {
+        URL.revokeObjectURL(objectUrl);
+    }
+    svgObjectUrls.clear();
+});
 async function initialize() {
     // Initialize the popup by setting the URL input, generating the QR code,
     // and attaching event listeners to the buttons.
@@ -24,13 +35,19 @@ async function getCurrentTabUrl() {
 function handleInputUpdated() {
     // Update the QR code on each input change.
     const urlInput = document.getElementById("url-input");
-    updateQrCode(urlInput.value);
+    window.clearTimeout(qrCodeUpdateTimeout);
+    qrCodeUpdateTimeout = window.setTimeout(() => {
+        qrCodeUpdateTimeout = undefined;
+        updateQrCode(urlInput.value);
+    }, qrCodeInputDebounceMs);
 }
 async function handleInputBlur() {
     // If the user leaves the field empty, reset it to the current tab's URL.
     const urlInput = document.getElementById("url-input");
     if (urlInput.value.trim())
         return;
+    window.clearTimeout(qrCodeUpdateTimeout);
+    qrCodeUpdateTimeout = undefined;
     const tabUrl = await getCurrentTabUrl();
     urlInput.value = tabUrl;
     updateQrCode(tabUrl);
@@ -75,8 +92,7 @@ function generateSVG(data) {
     // Generate an SVG representation of the QR code for the given data.
     const matrix = QRCode.generate(data); // Generate the QR code matrix.
     const n = matrix.length;
-    const moduleSize = 10; // Size of each QR code module (block).
-    const size = moduleSize * (n + 2); // Total size of the SVG.
+    const size = moduleSize * (n + 2 * quietZoneModules); // Total size of the SVG.
     // Create the root SVG element.
     const svgElement = createSvgElement("svg", {
         viewBox: `0 0 ${size} ${size}`,
@@ -92,23 +108,19 @@ function generateSVG(data) {
     });
     svgElement.appendChild(backgroundRect);
     // Add black rectangles for each "on" module in the QR code matrix.
-    let yOffset = moduleSize;
     for (let y = 0; y < n; ++y) {
-        let xOffset = moduleSize;
         for (let x = 0; x < n; ++x) {
             if (matrix[y][x]) {
                 const rect = createSvgElement("rect", {
-                    x: `${xOffset}`,
-                    y: `${yOffset}`,
+                    x: `${moduleSize * (quietZoneModules + x)}`,
+                    y: `${moduleSize * (quietZoneModules + y)}`,
                     width: `${moduleSize}`,
                     height: `${moduleSize}`,
                     fill: "black",
                 });
                 svgElement.appendChild(rect);
             }
-            xOffset += moduleSize;
         }
-        yOffset += moduleSize;
     }
     return svgElement;
 }
@@ -123,8 +135,7 @@ function createSvgElement(tag, attributes) {
 function generatePNG(data, backgroundColor, qrModuleColor, withRoundedCorners) {
     // Generate a PNG representation of the QR code for the given data.
     const modulesMatrix = QRCode.generate(data); // Generate the QR code matrix.
-    const moduleSize = 10; // Size of each QR code module (block).
-    const padding = 3; // Padding around the QR code.
+    const padding = quietZoneModules; // Padding around the QR code.
     const matrixSideLength = modulesMatrix.length;
     // Ratio of the resolution in physical pixels to the resolution in CSS pixels used for scaling the image
     const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
@@ -257,6 +268,7 @@ function downloadQrCode() {
         const svgString = new XMLSerializer().serializeToString(newQrCode);
         const blob = new Blob([svgString], { type: "image/svg+xml" });
         dataUrl = URL.createObjectURL(blob);
+        svgObjectUrls.add(dataUrl);
     }
     // Create a temporary anchor element to trigger the download.
     const a = document.createElement("a");
